@@ -1,0 +1,5 @@
+variant,linear MAE,LSTM MAE,LSTM MAE std,linear RMSE,LSTM RMSE
+full (10 games),4.683,4.683,0.004,6.09,6.085
+last 5 games only,4.685,4.687,0.008,6.098,6.092
+no opponent or rest,4.69,4.694,0.007,6.103,6.097
+shuffled game order,4.725,4.74,0.006,6.131,6.131
