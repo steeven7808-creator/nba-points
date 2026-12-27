@@ -1,0 +1,6 @@
+model,MAE,RMSE,MAE std
+last game,6.066,8.032,
+last 10 average,4.716,6.181,
+season average,4.74,6.215,
+linear regression,4.631,6.009,
+LSTM (mean of 3 seeds),4.63,6.004,0.003

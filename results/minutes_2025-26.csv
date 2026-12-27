@@ -1,0 +1,4 @@
+group,games,avg points,last 10 average,season average,linear regression,LSTM (mean of 3 seeds)
+under 15 min,4112,4.35,3.345,3.396,3.324,3.335
+15 to 25 min,7470,8.439,4.414,4.464,4.352,4.345
+25+ min,9622,16.027,5.537,5.529,5.405,5.404
