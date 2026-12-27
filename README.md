@@ -79,3 +79,11 @@ MAE by the player's average minutes over the previous 10 games:
 - Injury reports, starting lineups and absent teammates are not used. Rest days only partly reflect injuries.
 - Some neutral-site games in 2022-23 and 2023-24 are labeled as home games in the source data.
 - There was no large hyperparameter search, so a tuned or larger network might do better.
+
+## Replay app
+
+A small FastAPI app that replays the test season day by day, showing predictions next to actual points:
+
+    python -m uvicorn app:app
+
+Then open http://127.0.0.1:8000. It reads saved predictions and does not run the models.

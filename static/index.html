@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA 2025-26 season replay</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #16181c);
+    --text: light-dark(#1b1e24, #e8eaed);
+    --muted: light-dark(#5a6270, #a2a9b5);
+    --line: light-dark(#d9dde3, #343941);
+    --panel: light-dark(#f4f6f8, #1f2329);
+    --accent: light-dark(#1d5fa8, #7db4f0);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 860px; padding: 24px 16px 48px;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 8px; font-size: 1.6rem; line-height: 1.2; }
+  .notice { margin: 0 0 24px; padding: 12px 16px; background: var(--panel); border-radius: 6px; }
+  .notice p { margin: 0; }
+  .notice p + p { margin-top: 6px; color: var(--muted); font-size: 0.9rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+  .controls label { display: block; color: var(--muted); font-size: 0.85rem; }
+  .dates { display: flex; gap: 8px; align-items: end; }
+  #filter-group { flex: 1 1 200px; }
+  input, button {
+    height: 40px; padding: 0 12px; font: inherit; color: inherit;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  }
+  #filter { width: 100%; }
+  button { cursor: pointer; }
+  button:hover:enabled { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  h2 { margin: 28px 0 8px; font-size: 1.1rem; }
+  .mae { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0; }
+  .mae dt { color: var(--muted); font-size: 0.85rem; }
+  .mae dd { margin: 0; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .small { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+  #status { margin: 28px 0 8px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.actual { font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>NBA 2025-26 season replay</h1>
+<div class="notice">
+  <p><strong>This is a historical replay, not live predictions.</strong> The LSTM column comes from one seed.</p>
+  <p>Predictions start on November 9, 2025, because each player needs 10 earlier games in the season. Only players who played are listed.</p>
+</div>
+
+<div class="controls">
+  <div class="dates">
+    <button type="button" id="previous" disabled>Previous</button>
+    <div>
+      <label for="date">Date</label>
+      <input type="date" id="date">
+    </div>
+    <button type="button" id="next" disabled>Next</button>
+  </div>
+  <div id="filter-group">
+    <label for="filter">Player name</label>
+    <input type="search" id="filter" placeholder="e.g. jokic" autocomplete="off">
+  </div>
+</div>
+
+<section id="summary" hidden>
+  <h2>Mean absolute error for the whole day, in points</h2>
+  <dl class="mae">
+    <div><dt>LSTM</dt><dd id="mae-lstm"></dd></div>
+    <div><dt>Linear regression</dt><dd id="mae-linear"></dd></div>
+    <div><dt>Season average</dt><dd id="mae-season_avg"></dd></div>
+  </dl>
+  <p class="small">Lower is better. LSTM and linear regression are nearly tied over the season, so differences on a single day are mostly noise. The player filter does not change these values.</p>
+</section>
+
+<p id="status" role="status">Loading…</p>
+
+<div class="scroll" id="results" hidden>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Player</th>
+        <th scope="col">Matchup</th>
+        <th scope="col" class="num">Actual points</th>
+        <th scope="col" class="num">LSTM</th>
+        <th scope="col" class="num">Linear regression</th>
+        <th scope="col" class="num">Season average</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script>
+const DEFAULT_DATE = "2025-12-25";
+const MODELS = ["lstm", "linear", "season_avg"];
+const $ = (id) => document.getElementById(id);
+
+let dates = [];      // dates with games, sorted
+let current = "";    // selected date, which may have no games
+let day = null;      // API response for the selected date
+let latest = 0;      // number of the newest request, so slow old responses are ignored
+
+const previousDate = () => dates.findLast((d) => d < current);
+const nextDate = () => dates.find((d) => d > current);
+
+// "jokic" matches "Jokić"
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+function cell(text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  return td;
+}
+
+function renderRows() {
+  if (!day) return;
+  const query = plain($("filter").value);
+  const rows = day.rows.filter((r) => plain(r.player_name).includes(query));
+  $("rows").replaceChildren(...rows.map((r) => {
+    const tr = document.createElement("tr");
+    tr.append(
+      cell(r.player_name),
+      cell(r.matchup),
+      cell(r.actual, "num actual"),
+      ...MODELS.map((m) => cell(r[m].toFixed(1), "num")),
+    );
+    return tr;
+  }));
+  $("results").hidden = rows.length === 0;
+  $("status").textContent = rows.length === 0
+    ? "No player on this date matches the filter."
+    : `Showing ${rows.length} of ${day.rows.length} players, highest actual points first.`;
+}
+
+function showMessage(text) {
+  day = null;
+  $("summary").hidden = true;
+  $("results").hidden = true;
+  $("status").textContent = text;
+}
+
+async function selectDate(date) {
+  current = date;
+  $("date").value = date;
+  $("previous").disabled = !previousDate();
+  $("next").disabled = !nextDate();
+
+  const request = ++latest;
+  try {
+    const response = await fetch(`/api/predictions?date=${encodeURIComponent(date)}`);
+    const body = response.ok ? await response.json() : null;
+    if (request !== latest) return;
+    if (response.status === 404) {
+      showMessage("No games on this date. Use Previous or Next to jump to the nearest date with games.");
+      return;
+    }
+    if (!body) throw new Error(`status ${response.status}`);
+    day = body;
+    for (const m of MODELS) $(`mae-${m}`).textContent = day.mae[m].toFixed(2);
+    $("summary").hidden = false;
+    renderRows();
+  } catch (error) {
+    if (request === latest) showMessage(`Could not load this date (${error.message}).`);
+  }
+}
+
+$("previous").addEventListener("click", () => selectDate(previousDate()));
+$("next").addEventListener("click", () => selectDate(nextDate()));
+$("filter").addEventListener("input", renderRows);
+$("date").addEventListener("change", () => {
+  if ($("date").value) selectDate($("date").value);
+  else $("date").value = current;
+});
+
+async function start() {
+  try {
+    const response = await fetch("/api/dates");
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    dates = await response.json();
+  } catch (error) {
+    showMessage(`Could not load the dates (${error.message}).`);
+    return;
+  }
+  $("date").min = dates[0];
+  $("date").max = dates.at(-1);
+  selectDate(dates.includes(DEFAULT_DATE) ? DEFAULT_DATE : dates[0]);
+}
+
+start();
+</script>
+</body>
+</html>
