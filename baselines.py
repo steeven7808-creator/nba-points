@@ -1,15 +1,11 @@
 import numpy as np
 from sklearn.linear_model import LinearRegression
 
-from features import add_features, load_games
+from features import FEATURES, add_features, load_games
 
 TRAIN_SEASONS = ["2021-22", "2022-23", "2023-24"]
 VAL_SEASON = "2024-25"
 BASELINES = ["pts_last", "pts_avg10", "pts_season_avg"]
-FEATURES = [
-    "pts_last", "pts_avg10", "pts_season_avg", "min_avg10", "fga_avg10", "fta_avg10",
-    "is_home", "rest_days",
-]
 
 
 def mae(actual, predicted):
