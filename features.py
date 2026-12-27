@@ -11,15 +11,16 @@ def load_games():
 
 
 def add_features(df):
-    pts = df.groupby(["PLAYER_ID", "season"])["PTS"]
-    df["pts_last"] = pts.transform(lambda s: s.shift(1))
-    df["pts_avg10"] = pts.transform(lambda s: s.shift(1).rolling(10).mean())
-    df["pts_season_avg"] = pts.transform(lambda s: s.shift(1).expanding().mean())
+    groups = df.groupby(["PLAYER_ID", "season"])
+
+    # Form: only games before the current one
+    df["pts_last"] = groups["PTS"].transform(lambda s: s.shift(1))
+    df["pts_season_avg"] = groups["PTS"].transform(lambda s: s.shift(1).expanding().mean())
+    for col in ["PTS", "MIN", "FGA", "FTA"]:
+        df[f"{col.lower()}_avg10"] = groups[col].transform(lambda s: s.shift(1).rolling(10).mean())
+
+    # Schedule: known before tip-off
+    df["is_home"] = df["MATCHUP"].str.contains("vs.", regex=False).astype(int)
+    df["rest_days"] = groups["GAME_DATE"].transform(lambda s: s.diff().dt.days).clip(upper=10)
+
     return df.dropna(subset=["pts_avg10"]).reset_index(drop=True)
-
-
-if __name__ == "__main__":
-    df = add_features(load_games())
-    print(df.shape)
-    tatum = df[(df["PLAYER_NAME"] == "Jayson Tatum") & (df["season"] == "2023-24")]
-    print(tatum[["GAME_DATE", "MATCHUP", "PTS", "pts_last", "pts_avg10"]].head(3))
