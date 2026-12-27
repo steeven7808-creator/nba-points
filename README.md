@@ -2,6 +2,8 @@
 
 Predicts how many points an NBA player will score in his next game, using only information available before tip-off. The focus is a careful evaluation: no data leakage, strong baselines and fair comparisons.
 
+**Live demo:** https://nba-points-replay.onrender.com (free hosting, so the first load can take about a minute)
+
 **Main finding:** a PyTorch LSTM and plain linear regression tie (test MAE 4.630 vs 4.631 points) when both get the same inputs. Both beat the best simple baseline, a 10-game average, by 1.8%.
 
 ![Test MAE by model](results/test_mae.png)
@@ -86,4 +88,4 @@ A small FastAPI app that replays the test season day by day, showing predictions
 
     python -m uvicorn app:app
 
-Then open http://127.0.0.1:8000. It reads saved predictions and does not run the models.
+Then open http://127.0.0.1:8000. The live demo runs the same app with the smaller `requirements-app.txt`. It reads saved predictions and does not run the models.
