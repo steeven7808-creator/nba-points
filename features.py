@@ -14,6 +14,7 @@ def add_features(df):
     pts = df.groupby(["PLAYER_ID", "season"])["PTS"]
     df["pts_last"] = pts.transform(lambda s: s.shift(1))
     df["pts_avg10"] = pts.transform(lambda s: s.shift(1).rolling(10).mean())
+    df["pts_season_avg"] = pts.transform(lambda s: s.shift(1).expanding().mean())
     return df.dropna(subset=["pts_avg10"]).reset_index(drop=True)
 
 
